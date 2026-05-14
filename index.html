@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Réseau Ferroviaire Occitanie - liO Train</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0f1923;
+            color: #e0e0e0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: linear-gradient(135deg, #1a2a3a, #0d1f2d);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid #e8273a;
+            box-shadow: 0 2px 20px rgba(232, 39, 58, 0.3);
+            z-index: 1000;
+        }
+
+        header h1 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        header h1 span {
+            color: #e8273a;
+        }
+
+        .header-subtitle {
+            font-size: 0.75rem;
+            color: #8a9bb0;
+            margin-top: 2px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .stats-badge {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-size: 0.75rem;
+            color: #8a9bb0;
+            text-align: center;
+        }
+
+        .stats-badge strong {
+            display: block;
+            font-size: 1.1rem;
+            color: #e0e0e0;
+        }
+
+        #map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Légende */
+        #legend {
+            position: absolute;
+            bottom: 30px;
+            left: 16px;
+            z-index: 1000;
+            background: rgba(15, 25, 35, 0.92);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 12px;
+            padding: 16px 20px;
+            backdrop-filter: blur(10px);
+            min-width: 220px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+        }
+
+        #legend h3 {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #8a9bb0;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding-bottom: 8px;
+        }
+
+        .legend-section-title {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #5a6b7a;
+            margin: 10px 0 6px 0;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 7px;
+            font-size: 0.82rem;
+            color: #c0cdd8;
+        }
+
+        .legend-line {
+            width: 36px;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            border: 2px solid rgba(255,255,255,0.3);
+        }
+
+        /* Info panel */
+        #info-panel {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            z-index: 1000;
+            background: rgba(15, 25, 35, 0.92);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 12px;
+            padding: 18px 20px;
+            backdrop-filter: blur(10px);
+            min-width: 260px;
+            max-width: 300px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            transition: all 0.3s ease;
+        }
+
+        #info-panel.hidden {
+            opacity: 0.4;
+        }
+
+        #info-panel h3 {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #8a9bb0;
+            margin-bottom: 10px;
+        }
+
+        #station-name {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        #station-dept {
+            font-size: 0.78rem;
+            color: #8a9bb0;
+            margin-bottom: 12px;
+        }
+
+        #connections-list {
+            list-style: none;
+        }
+
+        #connections-list li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 0;
+            font-size: 0.82rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            color: #c0cdd8;
+        }
+
+        #connections-list li:last-child {
+            border-bottom: none;
+        }
+
+        .conn-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .conn-freq {
+            margin-left: auto;
+            font-size: 0.72rem;
+            color: #5a6b7a;
+            background: rgba(255,255,255,0.05);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        #default-msg {
+            color: #5a6b7a;
+            font-size: 0.85rem;
+            font-style: italic;
+        }
+
+        /* Filtres */
+        #filters {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .filter-btn {
+            background: rgba(15, 25, 35, 0.85);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 8px;
+            padding: 7px 14px;
+            font-size: 0.78rem;
+            color: #c0cdd8;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .filter-btn:hover {
+            background: rgba(255,255,255,0.08);
+        }
+
+        .filter-btn.active {
+            border-color: rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.1);
+        }
+
+        .filter-btn.inactive {
+            opacity: 0.45;
+        }
+
+        .filter-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        /* Tooltips Leaflet custom */
+        .leaflet-tooltip.station-tooltip {
+            background: rgba(10, 18, 26, 0.9);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 6px;
+            color: #fff;
+            font-size: 0.78rem;
+            padding: 4px 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .leaflet-tooltip.station-tooltip::before {
+            border-top-color: rgba(255,255,255,0.15);
+        }
+
+        /* Scrollbar info panel */
+        #connections-list {
+            max-height: 280px;
+            overflow-y: auto;
+        }
+
+        #connections-list::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        #connections-list::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.03);
+        }
+
+        #connections-list::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.15);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>🚂 Réseau <span>Occitanie</span> — liO Train</h1>
+        <div class="header-subtitle">Visualisation interactive du réseau ferroviaire régional</div>
+    </div>
+    <div class="header-right">
+        <div class="stats-badge"><strong>281</strong>Gares</div>
+        <div class="stats-badge"><strong>30</strong>Lignes</div>
+        <div class="stats-badge"><strong>550</strong>Trains/jour</div>
+        <div class="stats-badge"><strong>2 636 km</strong>de voies</div>
+    </div>
+</header>
+
+<div id="map-container">
+    <div id="map"></div>
+
+    <!-- Filtres -->
+    <div id="filters">
+        <button class="filter-btn active" id="filter-tgv" onclick="toggleFilter('tgv')">
+            <div class="filter-dot" style="background:#FFD700"></div> TGV / Grandes Lignes
+        </button>
+        <button class="filter-btn active" id="filter-ter" onclick="toggleFilter('ter')">
+            <div class="filter-dot" style="background:#4A9EFF"></div> TER liO
+        </button>
+        <button class="filter-btn active" id="filter-ic" onclick="toggleFilter('ic')">
+            <div class="filter-dot" style="background:#4DCC7A"></div> Intercités
+        </button>
+    </div>
+
+    <!-- Panel info -->
+    <div id="info-panel" class="hidden">
+        <h3>ℹ️ Informations Gare</h3>
+        <div id="station-name">Survolez une gare</div>
+        <div id="station-dept"></div>
+        <ul id="connections-list">
+            <li><span id="default-msg">Passez votre curseur sur une gare pour voir ses connexions</span></li>
+        </ul>
+    </div>
+
+    <!-- Légende -->
+    <div id="legend">
+        <h3>Légende</h3>
+
+        <div class="legend-section-title">Type de service</div>
+        <div class="legend-item">
+            <div class="legend-dot" style="background:#FFD700; box-shadow: 0 0 6px #FFD700;"></div>
+            TGV / Grande vitesse
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot" style="background:#4A9EFF;"></div>
+            TER liO (régional)
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot" style="background:#4DCC7A;"></div>
+            Intercités
+        </div>
+        <div class="legend-item">
+            <div class="legend-dot" style="background:#aaa;"></div>
+            Gare non TGV
+        </div>
+
+        <div class="legend-section-title">Fréquence (épaisseur)</div>
+        <div class="legend-item">
+            <canvas class="legend-line" height="4" width="36" id="lc-high"></canvas>
+            Haute (&gt;10 trains/j)
+        </div>
+        <div class="legend-item">
+            <canvas class="legend-line" height="3" width="36" id="lc-med"></canvas>
+            Moyenne (5–10 trains/j)
+        </div>
+        <div class="legend-item">
+            <canvas class="legend-line" height="2" width="36" id="lc-low"></canvas>
+            Faible (&lt;5 trains/j)
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+
+// ─── DESSIN DES LÉGENDES ─────────────────────────────────────────────────────
+function drawLegendLine(id, color, thickness) {
+    const c = document.getElementById(id);
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    c.height = thickness + 2;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = thickness;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, (c.height)/2);
+    ctx.lineTo(36, (c.height)/2);
+    ctx.stroke();
+}
+drawLegendLine('lc-high', '#4A9EFF', 5);
+drawLegendLine('lc-med',  '#4A9EFF', 3);
+drawLegendLine('lc-low',  '#4A9EFF', 1.5);
+
+// ─── CARTE ───────────────────────────────────────────────────────────────────
+const map = L.map('map', {
+    center: [43.6, 2.5],
+    zoom: 7,
+    zoomControl: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap © CartoDB | Données SNCF liO',
+    subdomains: 'abcd',
+    maxZoom: 19
+}).addTo(map);
+
+// ─── DONNÉES GARES ───────────────────────────────────────────────────────────
+// Structure : { id, name, lat, lng, dept, type: 'tgv'|'ter'|'both' }
+const stations = [
+    // ── Grandes gares / nœuds TGV ──
+    { id: 'toulouse',       name: 'Toulouse Matabiau',       lat: 43.6113, lng: 1.4540,  dept: 'Haute-Garonne',      type: 'tgv' },
+    { id: 'montpellier',    name: 'Montpellier Saint-Roch',  lat: 43.6047, lng: 3.8799,  dept: 'Hérault',            type: 'tgv' },
+    { id: 'nimes',          name: 'Nîmes',                   lat: 43.8369, lng: 4.3606,  dept: 'Gard',               type: 'tgv' },
+    { id: 'perpignan',      name: 'Perpignan',                lat: 42.6985, lng: 2.8980,  dept: 'Pyrénées-Orientales',type: 'tgv' },
+    { id: 'beziers',        name: 'Béziers',                  lat: 43.3440, lng: 3.2150,  dept: 'Hérault',            type: 'tgv' },
+    { id: 'narbonne',       name: 'Narbonne',                 lat: 43.1833, lng: 3.0038,  dept: 'Aude',               type: 'tgv' },
+    { id: 'carcassonne',    name: 'Carcassonne',              lat: 43.2130, lng: 2.3570,  dept: 'Aude',               type: 'tgv' },
+    { id: 'tarbes',         name: 'Tarbes',                   lat: 43.2330, lng: 0.0780,  dept: 'Hautes-Pyrénées',    type: 'tgv' },
+    { id: 'pau',            name: 'Pau',                      lat: 43.2960, lng: -0.3700, dept: 'Pyrénées-Atlantiques',type: 'tgv' },
+
+    // ── Gares TER importantes ──
+    { id: 'albi',           name: 'Albi Ville',               lat: 43.9290, lng: 2.1470,  dept: 'Tarn',               type: 'ter' },
+    { id: 'millau',         name: 'Millau',                   lat: 44.0990, lng: 3.0780,  dept: 'Aveyron',            type: 'ter' },
+    { id: 'rodez',          name: 'Rodez',                    lat: 44.3510, lng: 2.5750,  dept: 'Aveyron',            type: 'ter' },
+    { id: 'figeac',         name: 'Figeac',                   lat: 44.6040, lng: 2.0340,  dept: 'Lot',                type: 'ter' },
+    { id: 'cahors',         name: 'Cahors',                   lat: 44.4460, lng: 1.4420,  dept: 'Lot',                type: 'ter' },
+    { id: 'agen',           name: 'Agen',                     lat: 44.2020, lng: 0.6250,  dept: 'Lot-et-Garonne',     type: 'ic'  },
+    { id: 'montauban',      name: 'Montauban Ville Bourbon',  lat: 44.0180, lng: 1.3550,  dept: 'Tarn-et-Garonne',    type: 'ter' },
+    { id: 'auch',           name: 'Auch',                     lat: 43.6460, lng: 0.5870,  dept: 'Gers',               type: 'ter' },
+    { id: 'castres',        name: 'Castres',                  lat: 43.6060, lng: 2.2410,  dept: 'Tarn',               type: 'ter' },
+    { id: 'mazamet',        name: 'Mazamet',                  lat: 43.4930, lng: 2.3730,  dept: 'Tarn',               type: 'ter' },
+    { id: 'pamiers',        name: 'Pamiers',                  lat: 43.1160, lng: 1.6080,  dept: 'Ariège',             type: 'ter' },
+    { id: 'foix',           name: 'Foix',                     lat: 42.9640, lng: 1.6060,  dept: 'Ariège',             type: 'ter' },
+    { id: 'ax',             name: 'Ax-les-Thermes',           lat: 42.7200, lng: 1.8370,  dept: 'Ariège',             type: 'ter' },
+    { id: 'lourdes',        name: 'Lourdes',                  lat: 43.0940, lng: -0.0480, dept: 'Hautes-Pyrénées',    type: 'ter' },
+    { id: 'cauterets',      name: 'Pierrefitte-Nestalas',     lat: 42.9660, lng: -0.0660, dept: 'Hautes-Pyrénées',    type: 'ter' },
+    { id: 'bayonne',        name: 'Bayonne',                  lat: 43.4930, lng: -1.4740, dept: 'Pyrénées-Atlantiques',type: 'tgv' },
+    { id: 'mende',          name: 'Mende',                    lat: 44.5190, lng: 3.5010,  dept: 'Lozère',             type: 'ter' },
+    { id: 'ales',           name: 'Alès',                     lat: 44.1250, lng: 4.0820,  dept: 'Gard',               type: 'ter' },
+    { id: 'nimes_pont',     name: 'Nîmes Pont du Gard',       lat: 43.8600, lng: 4.3200,  dept: 'Gard',               type: 'ter' },
+    { id: 'lunel',          name: 'Lunel',                    lat: 43.6740, lng: 4.1350,  dept: 'Hérault',            type: 'ter' },
+    { id: 'sete',           name: 'Sète',                     lat: 43.4040, lng: 3.6960,  dept: 'Hérault',            type: 'ter' },
+    { id: 'agde',           name: 'Agde',                     lat: 43.3090, lng: 3.4760,  dept: 'Hérault',            type: 'ter' },
+    { id: 'lodeve',         name: 'Lodève (bus TER)',          lat: 43.7310, lng: 3.3190,  dept: 'Hérault',            type: 'ter' },
+    { id: 'limoux',         name: 'Limoux',                   lat: 43.0560, lng: 2.2220,  dept: 'Aude',               type: 'ter' },
+    { id: 'quillan',        name: 'Quillan',                  lat: 42.8750, lng: 2.1840,  dept: 'Aude',               type: 'ter' },
+    { id: 'port_vendres',   name: 'Port-Vendres',             lat: 42.5170, lng: 3.1020,  dept: 'Pyrénées-Orientales',type: 'ter' },
+    { id: 'villefranche_c', name: 'Villefranche-de-Conflent', lat: 42.5960, lng: 2.3680,  dept: 'Pyrénées-Orientales',type: 'ter' },
+    { id: 'latour_carol',   name: 'Latour-de-Carol',          lat: 42.4570, lng: 1.9850,  dept: 'Pyrénées-Orientales',type: 'ter' },
+    { id: 'elne',           name: 'Elne',                     lat: 42.5990, lng: 2.9720,  dept: 'Pyrénées-Orientales',type: 'ter' },
+    { id: 'argeles',        name: 'Argelès-sur-Mer',          lat: 42.5450, lng: 3.0230,  dept: 'Pyrénées-Orientales',type: 'ter' },
+    { id: 'capdenac',       name: 'Capdenac-Gare',            lat: 44.5690, lng: 2.0820,  dept: 'Aveyron',            type: 'ter' },
+    { id: 'decazeville',    name: 'Decazeville',              lat: 44.5620, lng: 2.2480,  dept: 'Aveyron',            type: 'ter' },
+    { id: 'villefranche_r', name: 'Villefranche-de-Rouergue', lat: 44.3530, lng: 2.0340,  dept: 'Aveyron',            type: 'ter' },
+    { id: 'gaillac',        name: 'Gaillac',                  lat: 43.8990, lng: 1.8980,  dept: 'Tarn',               type: 'ter' },
+    { id: 'saint_sulpice',  name: 'Saint-Sulpice',            lat: 43.7700, lng: 1.6840,  dept: 'Tarn',               type: 'ter' },
+    { id: 'moissac',        name: 'Moissac',                  lat: 44.1030, lng: 1.0820,  dept: 'Tarn-et-Garonne',    type: 'ter' },
+    { id: 'castelsarrasin', name: 'Castelsarrasin',           lat: 44.0400, lng: 1.1030,  dept: 'Tarn-et-Garonne',    type: 'ter' },
+    { id: 'muret',          name: 'Muret',                    lat: 43.4640, lng: 1.3290,  dept: 'Haute-Garonne',      type: 'ter' },
+    { id: 'rieux',          name: 'Rieux-Volvestre',          lat: 43.3620, lng: 1.2450,  dept: 'Haute-Garonne',      type: 'ter' },
+    { id: 'boussens',       name: 'Boussens',                 lat: 43.2020, lng: 1.0370,  dept: 'Haute-Garonne',      type: 'ter' },
+    { id: 'saint_gaudens',  name: 'Saint-Gaudens',            lat: 43.1090, lng: 0.7230,  dept: 'Haute-Garonne',      type: 'ter' },
+    { id: 'montrejeau',     name: 'Montréjeau',               lat: 43.0850, lng: 0.5710,  dept: 'Haute-Garonne',      type: 'ter' },
+    { id: 'bagneres',       name: 'Bagnères-de-Bigorre',      lat: 43.0640, lng: 0.1510,  dept: 'Hautes-Pyrénées',    type: 'ter' },
+    { id: 'vic_bigorre',    name: 'Vic-en-Bigorre',           lat: 43.3820, lng: 0.0540,  dept: 'Hautes-Pyrénées',    type: 'ter' },
+    { id: 'la_tour_crieu',  name: 'La Tour-du-Crieu',         lat: 43.0620, lng: 1.6350,  dept: 'Ariège',             type: 'ter' },
+    { id: 'tarascon',       name: 'Tarascon-sur-Ariège',      lat: 42.8430, lng: 1.6010,  dept: 'Ariège',             type: 'ter' },
+    { id: 'luzenac',        name: 'Luzenac',                  lat: 42.7810, lng: 1.7750,  dept: 'Ariège',             type: 'ter' },
+    { id: 'laudun',         name: 'Laudun-l\'Ardoise',        lat: 44.1010, lng: 4.6760,  dept: 'Gard',               type: 'ter' },
+    { id: 'avignon',        name: 'Avignon (hors Occitanie)', lat: 43.9493, lng: 4.8055,  dept: 'Vaucluse',           type: 'tgv' },
+    { id: 'marseille',      name: 'Marseille St-Charles',     lat: 43.3028, lng: 5.3810,  dept: 'Bouches-du-Rhône',   type: 'tgv' },
+    { id: 'paris',          name: 'Paris (ref.)',             lat: 48.8796, lng: 2.3574,  dept: 'Île-de-France',      type: 'tgv' },
+    { id: 'bordeaux',       name: 'Bordeaux St-Jean',         lat: 44.8259, lng: -0.5567, dept: 'Gironde',            type: 'tgv' },
+    { id: 'barcelone',      name: 'Barcelone (ref.)',         lat: 41.3784, lng: 2.1403,  dept: 'Espagne',            type: 'tgv' },
+];
+
+// ─── CONNEXIONS ──────────────────────────────────────────────────────────────
+// Structure : { from, to, type: 'tgv'|'ter'|'ic', freq: 'high'|'med'|'low' }
+// freq → épaisseur de la ligne
+const connections = [
+    // === LIGNE TGV MÉDITERRANÉE / AXE PRINCIPAL ===
+    { from: 'paris',        to: 'nimes',        type: 'tgv', freq: 'high' },
+    { from: 'paris',        to: 'montpellier',  type: 'tgv', freq: 'high' },
+    { from: 'paris',        to: 'beziers',      type: 'tgv', freq: 'med'  },
+    { from: 'paris',        to: 'narbonne',     type: 'tgv', freq: 'med'  },
+    { from: 'paris',        to: 'perpignan',    type: 'tgv', freq: 'med'  },
+    { from: 'paris',        to: 'toulouse',     type: 'tgv', freq: 'high' },
+    { from: 'paris',        to: 'tarbes',       type: 'tgv', freq: 'low'  },
+    { from: 'marseille',    to: 'nimes',        type: 'tgv', freq: 'high' },
+    { from: 'marseille',    to: 'montpellier',  type: 'tgv', freq: 'high' },
+    { from: 'avignon',      to: 'nimes',        type: 'tgv', freq: 'high' },
+    { from: 'nimes',        to: 'montpellier',  type: 'tgv', freq: 'high' },
+    { from: 'montpellier',  to: 'beziers',      type: 'tgv', freq: 'high' },
+    { from: 'beziers',      to: 'narbonne',     type: 'tgv', freq: 'high' },
+    { from: 'narbonne',     to: 'perpignan',    type: 'tgv', freq: 'high' },
+    { from: 'perpignan',    to: 'barcelone',    type: 'tgv', freq: 'med'  },
+    { from: 'narbonne',     to: 'carcassonne',  type: 'tgv', freq: 'high' },
+    { from: 'carcassonne',  to: 'toulouse',     type: 'tgv', freq: 'high' },
+    { from: 'toulouse',     to: 'tarbes',       type: 'tgv', freq: 'med'  },
+    { from: 'tarbes',       to: 'pau',          type: 'tgv', freq: 'med'  },
+    { from: 'pau',          to: 'bayonne',      type: 'tgv', freq: 'med'  },
+    { from: 'toulouse',     to: 'bordeaux',     type: 'tgv', freq: 'high' },
+    { from: 'bordeaux',     to: 'bayonne',      type: 'tgv', freq: 'high' },
+
+    // === TER - LIGNE TOULOUSE → ALBI / CASTRES ===
+    { from: 'toulouse',     to: 'saint_sulpice',type: 'ter', freq: 'high' },
+    { from: 'saint_sulpice',to: 'gaillac',      type: 'ter', freq: 'high' },
+    { from: 'gaillac',      to: 'albi',         type: 'ter', freq: 'high' },
+    { from: 'albi',         to: 'castres',      type: 'ter', freq: 'med'  },
+    { from: 'castres',      to: 'mazamet',      type: 'ter', freq: 'low'  },
+
+    // === TER - LIGNE TOULOUSE → MONTAUBAN → CAHORS → BRIVE ===
+    { from: 'toulouse',     to: 'montauban',    type: 'ter', freq: 'high' },
+    { from: 'montauban',    to: 'castelsarrasin',type:'ter', freq: 'high' },
+    { from: 'castelsarrasin',to:'moissac',      type: 'ter', freq: 'high' },
+    { from: 'moissac',      to: 'cahors',       type: 'ter', freq: 'med'  },
+    { from: 'cahors',       to: 'figeac',       type: 'ter', freq: 'med'  },
+    { from: 'figeac',       to: 'capdenac',     type: 'ter', freq: 'med'  },
+    { from: 'capdenac',     to: 'rodez',        type: 'ter', freq: 'med'  },
+    { from: 'capdenac',     to: 'decazeville',  type: 'ter', freq: 'low'  },
+    { from: 'figeac',       to: 'villefranche_r',type:'ter', freq: 'low' },
+
+    // === TER - LIGNE TOULOUSE → AGEN (INTERCITÉS) ===
+    { from: 'montauban',    to: 'agen',         type: 'ic',  freq: 'med'  },
+
+    // === TER - LIGNE TOULOUSE → FOIX → AX ===
+    { from: 'toulouse',     to: 'pamiers',      type: 'ter', freq: 'high' },
+    { from: 'pamiers',      to: 'la_tour_crieu',type: 'ter', freq: 'high' },
+    { from: 'la_tour_crieu',to: 'foix',         type: 'ter', freq: 'high' },
+    { from: 'foix',         to: 'tarascon',     type: 'ter', freq: 'med'  },
+    { from: 'tarascon',     to: 'luzenac',      type: 'ter', freq: 'med'  },
+    { from: 'luzenac',      to: 'ax',           type: 'ter', freq: 'med'  },
+
+    // === TER - LIGNE TOULOUSE → SAINT-GAUDENS → TARBES ===
+    { from: 'toulouse',     to: 'muret',        type: 'ter', freq: 'high' },
+    { from: 'muret',        to: 'boussens',     type: 'ter', freq: 'med'  },
+    { from: 'boussens',     to: 'saint_gaudens',type: 'ter', freq: 'med'  },
+    { from: 'saint_gaudens',to: 'montrejeau',   type: 'ter', freq: 'med'  },
+    { from: 'montrejeau',   to: 'tarbes',       type: 'ter', freq: 'med'  },
+    { from: 'montrejeau',   to: 'lourdes',      type: 'ter', freq: 'med'  },
+
+    // === TER - LIGNE TARBES → LOURDES → CAUTERETS ===
+    { from: 'tarbes',       to: 'lourdes',      type: 'ter', freq: 'high' },
+    { from: 'tarbes',       to: 'vic_bigorre',  type: 'ter', freq: 'med'  },
+    { from: 'tarbes',       to: 'bagneres',     type: 'ter', freq: 'low'  },
+    { from: 'lourdes',      to: 'cauterets',    type: 'ter', freq: 'low'  },
+
+    // === TER - LIGNE CARCASSONNE → LIMOUX → QUILLAN ===
+    { from: 'carcassonne',  to: 'limoux',       type: 'ter', freq: 'med'  },
+    { from: 'limoux',       to: 'quillan',      type: 'ter', freq: 'low'  },
+
+    // === TER - LIGNE PERPIGNAN → PORT-VENDRES ===
+    { from: 'perpignan',    to: 'elne',         type: 'ter', freq: 'high' },
+    { from: 'elne',         to: 'argeles',      type: 'ter', freq: 'high' },
+    { from: 'argeles',      to: 'port_vendres', type: 'ter', freq: 'med'  },
+
+    // === TER - TRAIN JAUNE (VILLEFRANCHE → LATOUR-DE-CAROL) ===
+    { from: 'perpignan',    to: 'villefranche_c',type:'ter', freq: 'med'  },
+    { from: 'villefranche_c',to:'latour_carol', type: 'ter', freq: 'low'  },
+
+    // === TER - LIGNE MONTPELLIER → SÈTE → BÉZIERS ===
+    { from: 'montpellier',  to: 'lunel',        type: 'ter', freq: 'high' },
+    { from: 'lunel',        to: 'nimes',        type: 'ter', freq: 'high' },
+    { from: 'montpellier',  to: 'sete',         type: 'ter', freq: 'high' },
+    { from: 'sete',         to: 'agde',         type: 'ter', freq: 'high' },
+    { from: 'agde',         to: 'beziers',      type: 'ter', freq: 'high' },
+
+    // === TER - LIGNE NÎMES → ALÈS ===
+    { from: 'nimes',        to: 'ales',         type: 'ter', freq: 'high' },
+
+    // === TER - LIGNE NÎMES → MENDE (CÉVENOL) ===
+    { from: 'nimes',        to: 'ales',         type: 'ter', freq: 'high' },
+    { from: 'ales',         to: 'mende',        type: 'ter', freq: 'low'  },
+
+    // === INTERCITÉS - AXE BORDEAUX → TOULOUSE ===
+    { from: 'agen',         to: 'toulouse',     type: 'ic',  freq: 'med'  },
+    { from: 'bordeaux',     to: 'agen',         type: 'ic',  freq: 'high' },
+
+    // === TER - MURET → RIEUX ===
+    { from: 'muret',        to: 'rieux',        type: 'ter', freq: 'low'  },
+    { from: 'boussens',     to: 'auch',         type: 'ter', freq: 'low'  },
+
+    // === TER - MONTPELLIER → RODEZ (via Millau) ===
+    { from: 'montpellier',  to: 'millau',       type: 'ter', freq: 'low'  },
+    { from: 'millau',       to: 'rodez',        type: 'ter', freq: 'low'  },
+
+    // === TER - TOULOUSE → AUCH ===
+    { from: 'toulouse',     to: 'auch',         type: 'ter', freq: 'med'  },
+];
+
+// ─── CONFIG VISUELLE ─────────────────────────────────────────────────────────
+const typeConfig = {
+    tgv: { color: '#FFD700', activeColor: '#FFE566', glowColor: 'rgba(255,215,0,0.5)' },
+    ter: { color: '#4A9EFF', activeColor: '#7DBFFF', glowColor: 'rgba(74,158,255,0.4)' },
+    ic:  { color: '#4DCC7A', activeColor: '#80FFAA', glowColor: 'rgba(77,204,122,0.4)' },
+};
+
+const freqWeight = { high: 5, med: 3, low: 1.5 };
+const freqLabel  = { high: '+10 trains/j', med: '5-10 trains/j', low: '<5 trains/j' };
+
+// ─── ÉTAT ────────────────────────────────────────────────────────────────────
+let activeFilters = { tgv: true, ter: true, ic: true };
+let activeLines   = [];
+let stationMarkers = {};
+
+// ─── CRÉATION MARQUEURS ──────────────────────────────────────────────────────
+function getMarkerColor(station) {
+    if (station.type === 'tgv') return '#FFD700';
+    if (station.type === 'ic')  return '#4DCC7A';
+    return '#aaaaaa';
+}
+
+function createMarker(station) {
+    const color = getMarkerColor(station);
+    const isTGV = station.type === 'tgv';
+    const size  = isTGV ? 14 : 9;
+    const glow  = isTGV ? `box-shadow: 0 0 8px 3px ${color}88;` : '';
+
+    const icon = L.divIcon({
+        className: '',
+        html: `<div style="
+            width:${size}px; height:${size}px;
+            background:${color};
+            border-radius:50%;
+            border: 2px solid rgba(255,255,255,0.4);
+            ${glow}
+            transition: all 0.2s;
+        "></div>`,
+        iconSize: [size, size],
+        iconAnchor: [size/2, size/2]
+    });
+
+    const marker = L.marker([station.lat, station.lng], {
+        icon: icon,
+        zIndexOffset: isTGV ? 100 : 0
+    });
+
+    marker.bindTooltip(station.name, {
+        className: 'station-tooltip',
+        direction: 'top',
+        offset: [0, -8]
+    });
+
+    marker.on('mouseover', () => showConnections(station));
+    marker.on('mouseout',  () => clearConnections());
+
+    return marker;
+}
+
+// ─── AFFICHAGE CONNEXIONS ────────────────────────────────────────────────────
+function showConnections(station) {
+    clearConnections();
+
+    const panel = document.getElementById('info-panel');
+    const nameEl = document.getElementById('station-name');
+    const deptEl = document.getElementById('station-dept');
+    const listEl = document.getElementById('connections-list');
+
+    panel.classList.remove('hidden');
+    nameEl.textContent = station.name;
+    deptEl.textContent = `📍 ${station.dept}`;
+    listEl.innerHTML   = '';
+
+    const related = connections.filter(c =>
+        (c.from === station.id || c.to === station.id) && activeFilters[c.type]
+    );
+
+    if (related.length === 0) {
+        listEl.innerHTML = '<li><span style="color:#5a6b7a;font-style:italic">Aucune connexion visible (vérifiez les filtres)</span></li>';
+        return;
+    }
+
+    related.forEach(conn => {
+        const otherId   = conn.from === station.id ? conn.to : conn.from;
+        const otherSt   = stations.find(s => s.id === otherId);
+        if (!otherSt) return;
+
+        const cfg    = typeConfig[conn.type];
+        const weight = freqWeight[conn.freq];
+
+        // Tracé ligne
+        const polyline = L.polyline(
+            [[station.lat, station.lng], [otherSt.lat, otherSt.lng]],
+            {
+                color: cfg.color,
+                weight: weight,
+                opacity: 0.85,
+                dashArray: conn.type === 'ic' ? '8,6' : null,
+                lineCap: 'round',
+                lineJoin: 'round'
+            }
+        );
+
+        // Halo lumineux pour TGV
+        if (conn.type === 'tgv') {
+            const glow = L.polyline(
+                [[station.lat, station.lng], [otherSt.lat, otherSt.lng]],
+                { color: cfg.glowColor, weight: weight + 6, opacity: 0.25, lineCap: 'round' }
+            ).addTo(map);
+            activeLines.push(glow);
+        }
+
+        polyline.addTo(map);
+        activeLines.push(polyline);
+
+        // Liste dans le panel
+        const typeLabels = { tgv: 'TGV', ter: 'TER', ic: 'IC' };
+        const li = document.createElement('li');
+        li.innerHTML = `
+            <div class="conn-dot" style="background:${cfg.color}"></div>
+            <span>${otherSt.name}</span>
+            <span style="font-size:0.7rem;color:${cfg.color};margin-left:2px">${typeLabels[conn.type]}</span>
+            <span class="conn-freq">${freqLabel[conn.freq]}</span>
+        `;
+        listEl.appendChild(li);
+    });
+}
+
+function clearConnections() {
+    activeLines.forEach(l => map.removeLayer(l));
+    activeLines = [];
+    document.getElementById('info-panel').classList.add('hidden');
+    document.getElementById('station-name').textContent = 'Survolez une gare';
+    document.getElementById('station-dept').textContent = '';
+    document.getElementById('connections-list').innerHTML =
+        '<li><span id="default-msg">Passez votre curseur sur une gare pour voir ses connexions</span></li>';
+}
+
+// ─── FILTRES ─────────────────────────────────────────────────────────────────
+function toggleFilter(type) {
+    activeFilters[type] = !activeFilters[type];
+    const btn = document.getElementById(`filter-${type}`);
+    btn.classList.toggle('inactive', !activeFilters[type]);
+    btn.classList.toggle('active',    activeFilters[type]);
+    clearConnections();
+}
+
+// ─── INITIALISATION ──────────────────────────────────────────────────────────
+stations.forEach(station => {
+    const marker = createMarker(station);
+    marker.addTo(map);
+    stationMarkers[station.id] = marker;
+});
+
+// Centrage sur l'Occitanie
+map.fitBounds([[41.3, -1.8], [45.0, 5.2]]);
+
+</script>
+</body>
+</html>
